@@ -96,4 +96,77 @@ class WinevtSAXparserTest < Test::Unit::TestCase
       assert_equal(expected_use_nokogiri, d.instance.instance_variable_get(:@use_nokogiri))
     end
   end
+
+  class ElementsOutsideSystemTest < self
+    SECTIONS = {
+      "RenderingInfo" => <<~XML,
+        <RenderingInfo Culture='en-US'>
+          <Message>An account was successfully logged on.</Message>
+          <Level>Information</Level>
+          <Task>Logon</Task>
+          <Opcode>Info</Opcode>
+          <Channel>Security</Channel>
+          <Provider>Microsoft Windows security auditing.</Provider>
+          <Keywords><Keyword>Audit Success</Keyword></Keywords>
+        </RenderingInfo>
+      XML
+      "UserData" => <<~XML,
+        <UserData>
+          <LogFileCleared xmlns='http://manifests.microsoft.com/win/2004/08/windows/eventlog'>
+            <Channel>Application</Channel>
+          </LogFileCleared>
+        </UserData>
+      XML
+    }
+
+    data(:parser, ["auto", "nokogiri", "rexml"])
+    data(:section, SECTIONS.keys)
+    def test_ignored(data)
+      d = create_driver("parser #{data[:parser]}")
+      xml = File.read(File.join(__dir__, "..", "data", "eventlog.xml"))
+
+      expected = nil
+      d.instance.parse(xml) { |_time, record| expected = record }
+      actual = nil
+      d.instance.parse(xml.sub("</Event>", "#{SECTIONS[data[:section]]}</Event>")) { |_time, record| actual = record }
+
+      assert_equal("Microsoft-Windows-Security-Auditing", actual["ProviderName"])
+      assert_equal(expected, actual)
+    end
+  end
+
+  class EventLocationTest < self
+    def xml
+      File.read(File.join(__dir__, "..", "data", "eventlog.xml"))
+    end
+
+    def parse(parser, text)
+      record = nil
+      create_driver("parser #{parser}").instance.parse(text) { |_time, r| record = r }
+      record
+    end
+
+    data("nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_prefixed_system(parser)
+      ns = "http://schemas.microsoft.com/win/2004/08/events/event"
+      text = xml.sub("<System>", "<e:System xmlns:e='#{ns}'>").sub("</System>", "</e:System>")
+      assert_equal(parse(parser, xml), parse(parser, text))
+    end
+
+    data("nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_nested_event(parser)
+      nested = "<UserData><Event><System><Provider Name='Nested'/><Level>9</Level><Channel>Nested</Channel></System></Event></UserData>"
+      assert_equal(parse(parser, xml), parse(parser, xml.sub("</Event>", "#{nested}</Event>")))
+    end
+
+    data("nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_system_without_event(parser)
+      assert_equal(parse(parser, xml), parse(parser, xml[%r{<System>.*</System>}m]))
+    end
+
+    data("nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_wrapped_event(parser)
+      assert_equal(parse(parser, xml), parse(parser, "<Events>#{xml}</Events>"))
+    end
+  end
 end
