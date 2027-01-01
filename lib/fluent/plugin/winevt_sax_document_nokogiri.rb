@@ -3,6 +3,7 @@ require 'nokogiri'
 class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
   def initialize(preserve_qualifiers)
     @stack = []
+    @text = nil
     @result = {}
     @preserve_qualifiers = preserve_qualifiers
     super()
@@ -37,6 +38,7 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
 
   def start_element(name, attributes = [])
     @stack << name
+    @text = nil
     return unless in_system?
 
     if name == "Provider"
@@ -57,6 +59,7 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
     end
   end
 
+  # libxml2 can pass the text of one element in several calls.
   def characters(string)
     return unless in_system?
 
@@ -64,12 +67,22 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
 
     if /^EventID|Level|Task|Opcode|Keywords|EventRecordID|
         ActivityID|Channel|Computer|Security|Version$/ === element
-      @result[element] = string
+      if @text
+        # A part stays in UTF-8 if it can't be converted to Encoding.default_internal.
+        unless Encoding.compatible?(@text, string)
+          @text.encode!(Encoding::UTF_8)
+          string = string.encode(Encoding::UTF_8)
+        end
+        @text << string
+      else
+        @result[element] = @text = string.dup
+      end
     end
   end
 
   def end_element(name, attributes = [])
     @stack.pop
+    @text = nil
   end
 
   def end_document
