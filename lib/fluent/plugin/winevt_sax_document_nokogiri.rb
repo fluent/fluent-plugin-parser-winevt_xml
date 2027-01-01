@@ -37,6 +37,7 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
 
   def start_element(name, attributes = [])
     @stack << name
+    return unless in_system?
 
     if name == "Provider"
       @result["ProviderName"] = attributes[0][1] rescue nil
@@ -57,6 +58,8 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
   end
 
   def characters(string)
+    return unless in_system?
+
     element = @stack.last
 
     if /^EventID|Level|Task|Opcode|Keywords|EventRecordID|
@@ -70,5 +73,15 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
   end
 
   def end_document
+  end
+
+  private
+
+  # Nokogiri passes element names with their namespace prefix.
+  def in_system?
+    return false unless /(\A|:)System\z/.match?(@stack[-2])
+
+    event = @stack.index { |name| /(\A|:)Event\z/.match?(name) }
+    event.nil? || event == @stack.size - 3
   end
 end

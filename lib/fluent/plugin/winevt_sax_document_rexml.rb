@@ -42,6 +42,7 @@ class WinevtXMLDocumentREXML
     name = name.split('}').last if name.include?('}')
     name = name.split(':').last if name.include?(':')
     @stack << name
+    return unless in_system?
 
     attrs = args.last || {}
 
@@ -80,9 +81,9 @@ class WinevtXMLDocumentREXML
   end
 
   def characters(string)
-    element = @stack.last
-    return unless element
+    return unless in_system?
 
+    element = @stack.last
     if /^EventID|Level|Task|Opcode|Keywords|EventRecordID|ActivityID|Channel|Computer|Security|Version$/ === element
       @result[element] = (@result[element] || '') + string
     end
@@ -94,5 +95,14 @@ class WinevtXMLDocumentREXML
 
   def method_missing(name, *args, &block)
     # Ignore any SAX2 events we don't explicitly handle (e.g., progress)
+  end
+
+  private
+
+  def in_system?
+    return false unless @stack[-2] == "System"
+
+    event = @stack.index("Event")
+    event.nil? || event == @stack.size - 3
   end
 end
