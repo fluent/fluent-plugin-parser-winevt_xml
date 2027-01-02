@@ -97,6 +97,46 @@ class WinevtSAXparserTest < Test::Unit::TestCase
     end
   end
 
+  class AttributeTest < self
+    ELEMENTS = {
+      "without Guid" => [
+        "<Provider Name='N' EventSourceName='S'/>",
+        {"ProviderName" => "N", "ProviderGUID" => nil}
+      ],
+      "reversed order" => [
+        "<Provider Guid='{G}' Name='N'/>",
+        {"ProviderName" => "N", "ProviderGUID" => "{G}"}
+      ],
+      "namespace declaration" => [
+        "<Provider xmlns='http://schemas.microsoft.com/win/2004/08/events/event' Name='N' Guid='{G}'/>",
+        {"ProviderName" => "N", "ProviderGUID" => "{G}"}
+      ],
+      "only RelatedActivityID" => [
+        "<Correlation RelatedActivityID='{R}'/>",
+        {"ActivityID" => nil, "RelatedActivityID" => "{R}"}
+      ],
+      "Execution in reversed order" => [
+        "<Execution ThreadID='2' ProcessID='1'/>",
+        {"ProcessID" => "1", "ThreadID" => "2"}
+      ],
+      "Security" => [
+        "<Security xmlns:x='urn:x' UserID='S-1-5-18'/>",
+        {"UserID" => "S-1-5-18"}
+      ],
+    }
+
+    data(:parser, ["nokogiri", "rexml"])
+    data(:element, ELEMENTS.keys)
+    def test_read_by_name(data)
+      element, expected = ELEMENTS[data[:element]]
+
+      record = nil
+      create_driver("parser #{data[:parser]}").instance.parse("<Event><System>#{element}</System></Event>") { |_time, r| record = r }
+
+      assert_equal(expected, record)
+    end
+  end
+
   class ElementsOutsideSystemTest < self
     SECTIONS = {
       "RenderingInfo" => <<~XML,
