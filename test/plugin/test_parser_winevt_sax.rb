@@ -135,6 +135,18 @@ class WinevtSAXparserTest < Test::Unit::TestCase
     end
   end
 
+  class AttributeEntityTest < self
+    data("nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_unescape(parser)
+      xml = "<Event><System><Provider Name='A&amp;B &lt;C&gt; &apos;D&apos; &quot;E&quot; &amp;lt;'/></System></Event>"
+
+      record = nil
+      create_driver("parser #{parser}").instance.parse(xml) { |_time, r| record = r }
+
+      assert_equal(%q(A&B <C> 'D' "E" &lt;), record["ProviderName"])
+    end
+  end
+
   class EventLocationTest < self
     def xml
       File.read(File.join(__dir__, "..", "data", "eventlog.xml"))

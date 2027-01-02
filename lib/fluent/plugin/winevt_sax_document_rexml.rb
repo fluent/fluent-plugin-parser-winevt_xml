@@ -49,14 +49,14 @@ class WinevtXMLDocumentREXML
     # helper to fetch attribute value from different attribute containers
     get_attr = lambda do |a, k|
       begin
-        if a.is_a?(Array)
-          pair = a.find { |p| p && p[0] && p[0].to_s == k.to_s }
-          pair && pair[1]
-        elsif a.respond_to?(:[])
-          a[k] || a[k.to_sym]
-        else
-          nil
-        end
+        value = if a.is_a?(Array)
+                  pair = a.find { |p| p && p[0] && p[0].to_s == k.to_s }
+                  pair && pair[1]
+                elsif a.respond_to?(:[])
+                  a[k] || a[k.to_sym]
+                end
+        # REXML passes attribute values without unescaping them.
+        value && REXML::Text.unnormalize(value)
       rescue
         nil
       end
