@@ -169,4 +169,46 @@ class WinevtSAXparserTest < Test::Unit::TestCase
       assert_equal(parse(parser, xml), parse(parser, "<Events>#{xml}</Events>"))
     end
   end
+
+  class TextTest < self
+    def parse(parser, channel, computer = "localhost")
+      xml = File.read(File.join(__dir__, "..", "data", "eventlog.xml"))
+      xml = xml.sub("<Channel>Security</Channel>", "<Channel>#{channel}</Channel>")
+      xml = xml.sub("<Computer>Fluentd-Developing-Windows</Computer>", "<Computer>#{computer}</Computer>")
+
+      record = nil
+      create_driver("parser #{parser}").instance.parse(xml) { |_time, r| record = r }
+      record
+    end
+
+    def with_default_internal(encoding)
+      verbose, $VERBOSE = $VERBOSE, nil
+      default_internal = Encoding.default_internal
+      Encoding.default_internal = encoding
+      yield
+    ensure
+      Encoding.default_internal = default_internal
+      $VERBOSE = verbose
+    end
+
+    data("auto" => "auto", "nokogiri" => "nokogiri", "rexml" => "rexml")
+    def test_non_ascii_and_entity(parser)
+      record = parse(parser, "My ログ 1", "A&amp;B")
+
+      assert_equal(["My ログ 1", "A&B"], record.values_at("Channel", "Computer").map { |v| v.encode("UTF-8") })
+    end
+
+    # Fluentd starts workers with -Eascii-8bit:ascii-8bit.
+    def test_encoding_in_fluentd_worker
+      record = with_default_internal(Encoding::ASCII_8BIT) { parse("nokogiri", "Security", "A&amp;B") }
+
+      assert_equal([Encoding::ASCII_8BIT] * 2, record.values_at("Channel", "Computer").map(&:encoding))
+    end
+
+    def test_text_not_convertible_to_default_internal
+      record = with_default_internal(Encoding::Windows_31J) { parse("nokogiri", "日本&amp;😀", "😀&amp;日本") }
+
+      assert_equal(["日本&😀", "😀&日本"], record.values_at("Channel", "Computer"))
+    end
+  end
 end
