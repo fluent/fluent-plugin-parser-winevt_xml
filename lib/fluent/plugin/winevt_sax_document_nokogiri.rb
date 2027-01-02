@@ -39,6 +39,9 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
     @stack << name
     return unless in_system?
 
+    # libxml2 passes "&" in attribute values as "&#38;".
+    attributes = attributes.map { |key, value| [key, value&.gsub("&#38;", "&")] }
+
     if name == "Provider"
       @result["ProviderName"] = attributes[0][1] rescue nil
       @result["ProviderGUID"] = attributes[1][1] rescue nil
