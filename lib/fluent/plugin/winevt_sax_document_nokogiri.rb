@@ -39,21 +39,23 @@ class WinevtXMLDocumentNokogiri < Nokogiri::XML::SAX::Document
     @stack << name
     return unless in_system?
 
+    attributes = attributes.to_h
+
     if name == "Provider"
-      @result["ProviderName"] = attributes[0][1] rescue nil
-      @result["ProviderGUID"] = attributes[1][1] rescue nil
+      @result["ProviderName"] = attributes["Name"]
+      @result["ProviderGUID"] = attributes["Guid"]
     elsif name == "EventID"
-      @result["Qualifiers"] = attributes[0][1] rescue nil
+      @result["Qualifiers"] = attributes["Qualifiers"]
     elsif name == "TimeCreated"
-      @result["TimeCreated"] = attributes[0][1] rescue nil
+      @result["TimeCreated"] = attributes["SystemTime"]
     elsif name == "Correlation"
-      @result["ActivityID"] = attributes[0][1] rescue nil
-      @result["RelatedActivityID"] = attributes[1][1] rescue nil
+      @result["ActivityID"] = attributes["ActivityID"]
+      @result["RelatedActivityID"] = attributes["RelatedActivityID"]
     elsif name == "Execution"
-      @result["ProcessID"] = attributes[0][1] rescue nil
-      @result["ThreadID"] = attributes[1][1] rescue nil
+      @result["ProcessID"] = attributes["ProcessID"]
+      @result["ThreadID"] = attributes["ThreadID"]
     elsif name == "Security"
-      @result["UserID"] = attributes[0][1] rescue nil
+      @result["UserID"] = attributes["UserID"]
     end
   end
 
